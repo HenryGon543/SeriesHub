@@ -65,7 +65,7 @@ export default function SeasonDetail({
                     type="button"
                     onClick={() => onSelectEpisode(index)}
                   >
-                    {episode.title}
+                    {`Episodio ${index + 1}`}
                   </button>
                 </li>
               ))}

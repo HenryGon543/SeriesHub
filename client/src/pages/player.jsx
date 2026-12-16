@@ -62,7 +62,7 @@ function Player({
       <section className="player-content">
         <div className="episode-heading">
           <h1>
-            {currentEpisode?.title || 'Episodio'}
+            {'Episodio '}{currentEpisodeIndex + 1}
           </h1>
 
           <p>
