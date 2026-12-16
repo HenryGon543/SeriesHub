@@ -1,5 +1,5 @@
+import { API_BASE_URL } from '../App';
 // Esta página muestra la información y los episodios de una temporada.
-
 export default function SeasonDetail({
   season,
   onBack,
@@ -19,11 +19,22 @@ export default function SeasonDetail({
       <section className="detail-layout">
         <div className="season-information">
           <div className="detail-cover-wrapper">
-            <div
-              className="detail-cover"
-              role="img"
-              aria-label={`Portada de ${season.series}, temporada ${season.season}`}
-            />
+            
+
+            {season.coverUrl ? (
+              <img
+                className="detail-cover"
+                src={`${API_BASE_URL}${season.coverUrl}`}
+                alt={`Portada de ${season.series}, temporada ${season.season}`}
+              />
+            ) : (
+              <div
+                className="detail-cover"
+                role="img"
+                aria-label={`Portada no disponible de ${season.series}, temporada ${season.season}`}
+              />
+              
+            )}
             <span className="season-check" aria-label="Temporada">
               ✓
             </span>

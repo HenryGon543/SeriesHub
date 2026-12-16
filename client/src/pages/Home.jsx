@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../App';
+
 // Esta página contiene la biblioteca principal de SeriesHub.
 
 function Header({ apiStatus, apiOnline, currentDate, currentTime }) {
@@ -58,17 +60,26 @@ function SearchBar({ search, onSearchChange }) {
   );
 }
 
-function SeasonCard({ series, season, onSelect }) {
+function SeasonCard({ series, season, coverUrl, onSelect }) {
   return (
     <article className="season-card">
-      <div
+      <button
         className="season-cover"
-        role="img"
+        type="button"
         onClick={onSelect}
-        aria-label={`Portada de ${series}, temporada ${season}`}
+        aria-label={`Abrir ${series}, temporada ${season}`}
       >
+        {coverUrl ? (
+          <img
+            className="season-cover-image"
+            src={`${API_BASE_URL}${coverUrl}`}
+            alt={`Portada de ${series}, temporada ${season}`}
+            loading="lazy"
+            onError={(event) => event.currentTarget.remove()}
+          />
+        ) : null}
         <span className="placeholder-mark" aria-hidden="true" />
-      </div>
+      </button>
       <p className="season-title">
         {series}: temporada {season}
       </p>
@@ -85,6 +96,7 @@ function SeasonGrid({ seasons, onSelectSeason }) {
     );
   }
 
+  //esta funcion dentro de season-grid recorre las temporadas y crea una tarjeta para cada una
   return (
     <section className="season-grid" aria-label="Biblioteca de temporadas">
       {seasons.map((item) => (
@@ -92,6 +104,7 @@ function SeasonGrid({ seasons, onSelectSeason }) {
           key={item.id}
           series={item.series}
           season={item.season}
+          coverUrl={item.coverUrl}
           onSelect={() => onSelectSeason(item)}
         />
       ))}

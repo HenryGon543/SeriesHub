@@ -758,3 +758,28 @@ input {
   object-fit: contain;
   background: #000;
 }
+
+/* Para mostrar la portada */
+.season-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  aspect-ratio: 225 / 331;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  background: #858eae;
+  cursor: pointer;
+}
+
+.season-cover-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

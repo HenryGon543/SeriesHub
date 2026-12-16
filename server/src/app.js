@@ -62,14 +62,22 @@ async function scanLibrary() {
 
     for (const seasonEntry of sortedSeasons) {
       const seasonPath = path.join(seriesPath, seasonEntry.name);
+      const seasonId = path.posix.join(
+        seriesEntry.name,
+        seasonEntry.name
+      );
 
       //este codigo obtiene todos los archivos y carpetas de cada temporada
       const episodeEntries = await fs.promises.readdir(seasonPath, {
         withFileTypes: true,
       });
       //Aunque la variable se llama episodeEntries, contiene todas las entradas de esa carpeta, 
-      // no solamente los episodios. Por eso también puede encontrar img.png.
+      // no solamente los episodios. Por eso la aprovechamos para encontrar img.png.
 
+      const coverEntry = episodeEntries.find(
+        (entry) =>
+          entry.isFile() && entry.name.toLowerCase() === "img.png"
+        );
       
 
       const episodes = episodeEntries
@@ -98,13 +106,18 @@ async function scanLibrary() {
 
       const seasonMatch = seasonEntry.name.match(/(\d+)/);
 
+      //aqui se forma el arreglo que tiene los atributos de cada objeto por serie
       seasons.push({
-        id: `${seriesEntry.name}/${seasonEntry.name}`,
+        id: seasonId,
         series: seriesEntry.name,
         season: seasonMatch
           ? Number(seasonMatch[1])
           : seasonEntry.name,
         description: "",
+        coverUrl: coverEntry
+          ? `/api/cover?path=${encodeURIComponent(seasonId)}`
+          : null, //si el backend no encuentra la cover entry será null
+          //cada temporada lleva ahora su propia coverUrl. React no necesita conocer la ubicación física de tus archivos multimedia.
         episodes,
       });
     }
@@ -271,6 +284,81 @@ app.get("/api/video", async (req, res) => {
   }
 });
 
+
+// Sirve la portada img.png de una temporada sin permitir salir de la biblioteca.
+app.get("/api/cover", async (req, res) => {
+  try {
+    const relativePath = req.query.path;
+
+    if (
+      typeof relativePath !== "string" ||
+      !relativePath ||
+      relativePath.includes("\0") ||
+      path.isAbsolute(relativePath)
+    ) {
+      return res.status(400).json({ error: "Ruta de portada no válida." });
+    }
+
+    const root = await getLibraryRoot();
+    const seasonPath = path.resolve(root, ...relativePath.split(/[\\/]+/));
+    const relativeCheck = path.relative(root, seasonPath);
+
+    if (
+      !relativeCheck ||
+      relativeCheck.startsWith("..") ||
+      path.isAbsolute(relativeCheck)
+    ) {
+      return res.status(403).json({ error: "Acceso a la portada denegado." });
+    }
+
+    const realSeasonPath = await fs.promises.realpath(seasonPath);
+    const realRelative = path.relative(root, realSeasonPath);
+    const seasonStats = await fs.promises.stat(realSeasonPath);
+
+    if (
+      realRelative.startsWith("..") ||
+      path.isAbsolute(realRelative) ||
+      !seasonStats.isDirectory()
+    ) {
+      return res.status(403).json({ error: "Acceso a la portada denegado." });
+    }
+
+    const entries = await fs.promises.readdir(realSeasonPath, { withFileTypes: true });
+    const coverEntry = entries.find(
+      (entry) => entry.isFile() && entry.name.toLowerCase() === "img.png"
+    );
+
+    if (!coverEntry) {
+      return res.status(404).json({ error: "La temporada no tiene portada." });
+    }
+
+    const coverPath = path.join(realSeasonPath, coverEntry.name);
+    const realCoverPath = await fs.promises.realpath(coverPath);
+    const coverRelative = path.relative(root, realCoverPath);
+    const coverStats = await fs.promises.stat(realCoverPath);
+
+    if (
+      coverRelative.startsWith("..") ||
+      path.isAbsolute(coverRelative) ||
+      !coverStats.isFile()
+    ) {
+      return res.status(403).json({ error: "Acceso a la portada denegado." });
+    }
+
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.sendFile(realCoverPath);
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") {
+      return res.status(404).json({ error: "No se encontró la portada." });
+    }
+
+    console.error("Error al servir la portada:", error.message);
+    return res.status(500).json({ error: "No se pudo abrir la portada." });
+  }
+});
+
+//es 0.0.0.0 porque escucha para todos los dispositivos de una red LAN
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`API ejecutándose en el puerto ${PORT}`);
   console.log(`Biblioteca configurada: ${SERIES_DIR}`);

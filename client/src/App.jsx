@@ -6,7 +6,7 @@ import Player from "./pages/player";
 
 //Esto permite que la aplicación use el mismo servidor 
 //tanto desde tu computadora como desde otro dispositivo de la red local.
-const API_BASE_URL = `${window.location.protocol}//${window.location.hostname}:3000`;
+export const API_BASE_URL = `${window.location.protocol}//${window.location.hostname}:3000`;
 
 // El pie de página se comparte entre las dos pantallas.
 function Footer() {
@@ -135,6 +135,7 @@ function App() {
       )}
     </div>
   );
+  
 }
 
 export default App;
