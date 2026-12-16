@@ -60,14 +60,14 @@ function SearchBar({ search, onSearchChange }) {
   );
 }
 
-function SeasonCard({ series, season, coverUrl, onSelect }) {
+function SeasonCard({ series, season, seasonLabel, coverUrl, onSelect }) {
   return (
     <article className="season-card">
       <button
         className="season-cover"
         type="button"
         onClick={onSelect}
-        aria-label={`Abrir ${series}, temporada ${season}`}
+        aria-label={`Abrir ${series}: ${seasonLabel}`}
       >
         {coverUrl ? (
           <img
@@ -81,7 +81,7 @@ function SeasonCard({ series, season, coverUrl, onSelect }) {
         <span className="placeholder-mark" aria-hidden="true" />
       </button>
       <p className="season-title">
-        {series}: temporada {season}
+        {series}{seasonLabel ? `: ${seasonLabel}` : ""}
       </p>
     </article>
   );
@@ -104,6 +104,11 @@ function SeasonGrid({ seasons, onSelectSeason }) {
           key={item.id}
           series={item.series}
           season={item.season}
+          seasonLabel={
+            item.season === null
+              ? ""
+              : item.seasonLabel || `Temporada ${item.season}`
+          }
           coverUrl={item.coverUrl}
           onSelect={() => onSelectSeason(item)}
         />

@@ -25,23 +25,30 @@ export default function SeasonDetail({
               <img
                 className="detail-cover"
                 src={`${API_BASE_URL}${season.coverUrl}`}
-                alt={`Portada de ${season.series}, temporada ${season.season}`}
               />
             ) : (
               <div
                 className="detail-cover"
                 role="img"
-                aria-label={`Portada no disponible de ${season.series}, temporada ${season.season}`}
+                aria-label={`Portada de ${season.series}: ${
+                  season.seasonLabel || `temporada ${season.season}`
+                }`}
               />
               
             )}
+            
+            {/*
             <span className="season-check" aria-label="Temporada">
               ✓
             </span>
+            */}
           </div>
 
           <h1 className="detail-title">
-            {season.series}: temporada {season.season}
+            {season.series}
+            {season.season === null
+              ? ""
+              : `: ${season.seasonLabel || `temporada ${season.season}`}`}
           </h1>
           <p className="season-description">{season.description}</p>
         </div>

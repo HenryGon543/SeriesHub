@@ -35,8 +35,10 @@ async function getLibraryRoot() {
 }
 
 // Lee las carpetas de la biblioteca y encuentra los episodios MP4.
+
 async function scanLibrary() {
   const root = await getLibraryRoot();
+
   const seriesEntries = await fs.promises.readdir(root, {
     withFileTypes: true,
   });
@@ -50,35 +52,90 @@ async function scanLibrary() {
   for (const seriesEntry of sortedSeries) {
     const seriesPath = path.join(root, seriesEntry.name);
 
-    const seasonEntries = await fs.promises.readdir(seriesPath, {
+    const seriesContents = await fs.promises.readdir(seriesPath, {
       withFileTypes: true,
     });
 
-    const sortedSeasons = seasonEntries
+    // Identifica las subcarpetas que representan temporadas.
+    const sortedSeasons = seriesContents
       .filter((entry) => entry.isDirectory())
       .sort((a, b) =>
-        a.name.localeCompare(b.name, "es", { numeric: true })
+        a.name.localeCompare(b.name, "es", {
+          numeric: true,
+        })
       );
 
+    // Caso 1: la serie tiene archivos MP4 directamente en su carpeta.
+    const rootVideos = seriesContents
+      .filter(
+        (entry) =>
+          entry.isFile() && /\.mp4$/i.test(entry.name)
+      )
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, "es", {
+          numeric: true,
+        })
+      );
+
+    if (rootVideos.length > 0) {
+      const coverEntry = seriesContents.find(
+        (entry) =>
+          entry.isFile() &&
+          entry.name.toLowerCase() === "img.png"
+      );
+
+      const seriesId = seriesEntry.name;
+
+      const episodes = rootVideos.map((entry) => {
+        const relativePath = path.posix.join(
+          seriesEntry.name,
+          entry.name
+        );
+
+        return {
+          id: relativePath,
+          title: path.parse(entry.name).name,
+          videoUrl: `/api/video?path=${encodeURIComponent(
+            relativePath
+          )}`,
+        };
+      });
+
+      seasons.push({
+        id: seriesId,
+        series: seriesEntry.name,
+        season: null,
+        seasonLabel: "",
+        description: "",
+        coverUrl: coverEntry
+          ? `/api/cover?path=${encodeURIComponent(seriesId)}`
+          : null,
+        episodes,
+      });
+    }
+
+    // Caso 2: la serie tiene una o varias carpetas de temporada.
     for (const seasonEntry of sortedSeasons) {
-      const seasonPath = path.join(seriesPath, seasonEntry.name);
+      const seasonPath = path.join(
+        seriesPath,
+        seasonEntry.name
+      );
+
       const seasonId = path.posix.join(
         seriesEntry.name,
         seasonEntry.name
       );
 
-      //este codigo obtiene todos los archivos y carpetas de cada temporada
-      const episodeEntries = await fs.promises.readdir(seasonPath, {
-        withFileTypes: true,
-      });
-      //Aunque la variable se llama episodeEntries, contiene todas las entradas de esa carpeta, 
-      // no solamente los episodios. Por eso la aprovechamos para encontrar img.png.
+      const episodeEntries = await fs.promises.readdir(
+        seasonPath,
+        { withFileTypes: true }
+      );
 
       const coverEntry = episodeEntries.find(
         (entry) =>
-          entry.isFile() && entry.name.toLowerCase() === "img.png"
-        );
-      
+          entry.isFile() &&
+          entry.name.toLowerCase() === "img.png"
+      );
 
       const episodes = episodeEntries
         .filter(
@@ -100,24 +157,27 @@ async function scanLibrary() {
           return {
             id: relativePath,
             title: path.parse(entry.name).name,
-            videoUrl: `/api/video?path=${encodeURIComponent(relativePath)}`,
+            videoUrl: `/api/video?path=${encodeURIComponent(
+              relativePath
+            )}`,
           };
         });
 
       const seasonMatch = seasonEntry.name.match(/(\d+)/);
 
-      //aqui se forma el arreglo que tiene los atributos de cada objeto por serie
       seasons.push({
         id: seasonId,
         series: seriesEntry.name,
         season: seasonMatch
           ? Number(seasonMatch[1])
           : seasonEntry.name,
+        seasonLabel: `Temporada ${
+          seasonMatch ? Number(seasonMatch[1]) : seasonEntry.name
+        }`,
         description: "",
         coverUrl: coverEntry
           ? `/api/cover?path=${encodeURIComponent(seasonId)}`
-          : null, //si el backend no encuentra la cover entry será null
-          //cada temporada lleva ahora su propia coverUrl. React no necesita conocer la ubicación física de tus archivos multimedia.
+          : null,
         episodes,
       });
     }
@@ -125,6 +185,7 @@ async function scanLibrary() {
 
   return seasons;
 }
+
 
 // Devuelve las temporadas y sus episodios disponibles.
 app.get("/api/library", async (req, res) => {
