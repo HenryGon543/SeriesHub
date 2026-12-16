@@ -1,0 +1,277 @@
+
+const express = require("express");
+const cors = require("cors");
+const fs = require("node:fs");
+const path = require("node:path");
+require("dotenv").config({
+  path: path.join(__dirname, "../.env"),
+});
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+const SERIES_DIR = path.resolve(process.env.SERIES_DIR );
+
+app.use(cors());
+app.use(express.json());
+
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "OK",
+    message: "API funcionando correctamente",
+  });
+});
+
+// Comprueba que la biblioteca existe y obtiene su ruta real.
+async function getLibraryRoot() {
+  const root = await fs.promises.realpath(SERIES_DIR);
+  const stats = await fs.promises.stat(root);
+
+  if (!stats.isDirectory()) {
+    throw new Error("La biblioteca multimedia no es una carpeta");
+  }
+
+  return root;
+}
+
+// Lee las carpetas de la biblioteca y encuentra los episodios MP4.
+async function scanLibrary() {
+  const root = await getLibraryRoot();
+  const seriesEntries = await fs.promises.readdir(root, {
+    withFileTypes: true,
+  });
+
+  const seasons = [];
+
+  const sortedSeries = seriesEntries
+    .filter((entry) => entry.isDirectory())
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+
+  for (const seriesEntry of sortedSeries) {
+    const seriesPath = path.join(root, seriesEntry.name);
+
+    const seasonEntries = await fs.promises.readdir(seriesPath, {
+      withFileTypes: true,
+    });
+
+    const sortedSeasons = seasonEntries
+      .filter((entry) => entry.isDirectory())
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, "es", { numeric: true })
+      );
+
+    for (const seasonEntry of sortedSeasons) {
+      const seasonPath = path.join(seriesPath, seasonEntry.name);
+
+      //este codigo obtiene todos los archivos y carpetas de cada temporada
+      const episodeEntries = await fs.promises.readdir(seasonPath, {
+        withFileTypes: true,
+      });
+      //Aunque la variable se llama episodeEntries, contiene todas las entradas de esa carpeta, 
+      // no solamente los episodios. Por eso también puede encontrar img.png.
+
+      
+
+      const episodes = episodeEntries
+        .filter(
+          (entry) =>
+            entry.isFile() && /\.mp4$/i.test(entry.name)
+        )
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, "es", {
+            numeric: true,
+          })
+        )
+        .map((entry) => {
+          const relativePath = path.posix.join(
+            seriesEntry.name,
+            seasonEntry.name,
+            entry.name
+          );
+
+          return {
+            id: relativePath,
+            title: path.parse(entry.name).name,
+            videoUrl: `/api/video?path=${encodeURIComponent(relativePath)}`,
+          };
+        });
+
+      const seasonMatch = seasonEntry.name.match(/(\d+)/);
+
+      seasons.push({
+        id: `${seriesEntry.name}/${seasonEntry.name}`,
+        series: seriesEntry.name,
+        season: seasonMatch
+          ? Number(seasonMatch[1])
+          : seasonEntry.name,
+        description: "",
+        episodes,
+      });
+    }
+  }
+
+  return seasons;
+}
+
+// Devuelve las temporadas y sus episodios disponibles.
+app.get("/api/library", async (req, res) => {
+  try {
+    const seasons = await scanLibrary();
+    res.json({ seasons });
+  } catch (error) {
+    console.error("Error al escanear la biblioteca:", error.message);
+    res.status(500).json({
+      error: "No se pudo leer la biblioteca multimedia.",
+    });
+  }
+});
+
+// Sirve un MP4 de forma segura y admite HTTP Range para el seek.
+app.get("/api/video", async (req, res) => {
+  let stream;
+
+  try {
+    const relativePath = req.query.path;
+
+    if (
+      typeof relativePath !== "string" ||
+      !relativePath ||
+      relativePath.includes("\0") ||
+      path.isAbsolute(relativePath) ||
+      !/\.mp4$/i.test(relativePath)
+    ) {
+      return res.status(400).json({
+        error: "Ruta de video no válida.",
+      });
+    }
+
+    const root = await getLibraryRoot();
+
+    // Convierte la ruta recibida en una ruta interna de la biblioteca.
+    const targetPath = path.resolve(
+      root,
+      ...relativePath.split(/[\\/]+/)
+    );
+
+    const relativeCheck = path.relative(root, targetPath);
+
+    if (
+      !relativeCheck ||
+      relativeCheck.startsWith("..") ||
+      path.isAbsolute(relativeCheck)
+    ) {
+      return res.status(403).json({
+        error: "Acceso al archivo denegado.",
+      });
+    }
+
+    // También comprueba la ruta real para impedir escapes mediante enlaces.
+    const realTarget = await fs.promises.realpath(targetPath);
+    const realRelative = path.relative(root, realTarget);
+    const stats = await fs.promises.stat(realTarget);
+
+    if (
+      realRelative.startsWith("..") ||
+      path.isAbsolute(realRelative) ||
+      !stats.isFile() ||
+      !/\.mp4$/i.test(realTarget)
+    ) {
+      return res.status(403).json({
+        error: "Acceso al archivo denegado.",
+      });
+    }
+
+    const fileSize = stats.size;
+    const range = req.headers.range;
+
+    res.setHeader("Content-Type", "video/mp4");
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Cache-Control", "no-store");
+
+    if (!range) {
+      res.setHeader("Content-Length", fileSize);
+
+      stream = fs.createReadStream(realTarget);
+      stream.on("error", (error) => {
+        console.error("Error leyendo el video:", error.message);
+        if (!res.headersSent) res.sendStatus(500);
+        else res.destroy(error);
+      });
+
+      return stream.pipe(res);
+    }
+
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+
+    if (!match || fileSize === 0) {
+      res.setHeader("Content-Range", `bytes */${fileSize}`);
+      return res.sendStatus(416);
+    }
+
+    let start;
+    let end;
+
+    if (match[1] === "") {
+      // Rango de sufijo, por ejemplo: bytes=-500.
+      const suffixLength = Number(match[2]);
+
+      if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
+        res.setHeader("Content-Range", `bytes */${fileSize}`);
+        return res.sendStatus(416);
+      }
+
+      start = Math.max(fileSize - suffixLength, 0);
+      end = fileSize - 1;
+    } else {
+      start = Number(match[1]);
+      end = match[2] === "" ? fileSize - 1 : Number(match[2]);
+      end = Math.min(end, fileSize - 1);
+    }
+
+    if (
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      start < 0 ||
+      start >= fileSize ||
+      end < start
+    ) {
+      res.setHeader("Content-Range", `bytes */${fileSize}`);
+      return res.sendStatus(416);
+    }
+
+    res.status(206);
+    res.setHeader("Content-Range", `bytes ${start}-${end}/${fileSize}`);
+    res.setHeader("Content-Length", end - start + 1);
+
+    stream = fs.createReadStream(realTarget, { start, end });
+
+    stream.on("error", (error) => {
+      console.error("Error leyendo el video:", error.message);
+      if (!res.headersSent) res.sendStatus(500);
+      else res.destroy(error);
+    });
+
+    stream.pipe(res);
+  } catch (error) {
+    console.error("Error al servir el video:", error.message);
+
+    if (!res.headersSent) {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") {
+        return res.status(404).json({
+          error: "No se encontró el video solicitado.",
+        });
+      }
+
+      return res.status(500).json({
+        error: "No se pudo abrir el video.",
+      });
+    }
+
+    res.destroy(error);
+  }
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`API ejecutándose en el puerto ${PORT}`);
+  console.log(`Biblioteca configurada: ${SERIES_DIR}`);
+});

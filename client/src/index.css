@@ -1,0 +1,195 @@
+
+/* ==================================================
+   1. VARIABLES GENERALES
+   ================================================== */
+
+/*
+   Las variables permiten guardar valores que podremos
+   reutilizar en distintos archivos CSS.
+
+   Se escriben con -- y se consultan mediante var().
+*/
+:root {
+  /* Colores generales de la interfaz */
+  --text: #6b6375;
+  --text-h: #08060d;
+  --bg: #fff;
+  --border: #e5e4e7;
+
+  /* Colores para elementos especiales */
+  --code-bg: #f4f3ec;
+  --accent: #aa3bff;
+  --accent-bg: rgba(170, 59, 255, 0.1);
+  --accent-border: rgba(170, 59, 255, 0.5);
+  --social-bg: rgba(244, 243, 236, 0.5);
+
+  /* Fuentes para texto, títulos y código */
+  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --heading: system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+}
+
+
+/* ==================================================
+   2. CÁLCULO DE TAMAÑOS
+   ================================================== */
+
+/*
+   Con border-box, el ancho y alto de un elemento
+   incluyen su contenido, padding y bordes.
+
+   Así resulta más sencillo controlar las dimensiones.
+*/
+* {
+  box-sizing: border-box;
+}
+
+
+/* ==================================================
+   3. CONFIGURACIÓN GENERAL DEL DOCUMENTO
+   ================================================== */
+
+/*
+   html representa el documento completo.
+
+   width: 100% permite utilizar el ancho disponible.
+   min-height: 100% establece una altura mínima.
+*/
+html {
+  width: 100%;
+  min-height: 100%;
+}
+
+
+/*
+   body contiene toda la aplicación.
+
+   Eliminamos el margen predeterminado del navegador
+   para que el contenido pueda llegar a los bordes.
+*/
+body {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+
+  /* Tipografía general heredada de la configuración original */
+  font-family: var(--sans);
+  font-size: 18px;
+  line-height: 1.45;
+  letter-spacing: 0.18px;
+
+  /* Suavizado de texto */
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+
+/* ==================================================
+   4. CONTENEDOR PRINCIPAL DE REACT
+   ================================================== */
+
+/*
+   Vite monta la aplicación React dentro de #root.
+
+   width: 100% permite que ocupe todo el ancho disponible.
+   min-height: 100vh permite que alcance, como mínimo,
+   la altura visible del navegador.
+
+   No ponemos max-width, porque no queremos limitar
+   el ancho general de SeriesHub.
+*/
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+
+/* ==================================================
+   5. TIPOGRAFÍA GENERAL
+   ================================================== */
+
+/*
+   Los títulos pueden utilizar una fuente distinta
+   al texto normal si posteriormente lo necesitamos.
+*/
+h1,
+h2 {
+  font-family: var(--heading);
+  font-weight: 500;
+}
+
+
+/*
+   Eliminamos el margen predeterminado de los párrafos.
+
+   Cada componente podrá establecer sus propios márgenes
+   desde App.css.
+*/
+p {
+  margin: 0;
+}
+
+
+/* ==================================================
+   6. ELEMENTOS DE CÓDIGO
+   ================================================== */
+
+/*
+   Conservamos los estilos originales para los elementos
+   code y la clase counter, por si los necesitamos después.
+*/
+code,
+.counter {
+  font-family: var(--mono);
+  display: inline-flex;
+  border-radius: 4px;
+}
+
+
+/*
+   Estilo para los fragmentos de código que aparezcan
+   dentro de la interfaz.
+*/
+code {
+  font-size: 15px;
+  line-height: 1.35;
+  padding: 4px 8px;
+  background: var(--code-bg);
+  color: var(--text-h);
+}
+
+
+/* ==================================================
+   7. CONTROLES DE FORMULARIO
+   ================================================== */
+
+/*
+   Los campos de búsqueda y otros controles heredan
+   la tipografía general del proyecto.
+*/
+input,
+button,
+textarea,
+select {
+  font: inherit;
+}
+
+
+/* ==================================================
+   8. ADAPTACIÓN A PANTALLAS PEQUEÑAS
+   ================================================== */
+
+/*
+   Reducimos ligeramente el tamaño del texto general
+   en pantallas de hasta 1024 píxeles.
+
+   Los componentes pueden tener sus propias reglas
+   adicionales en App.css.
+*/
+@media (max-width: 1024px) {
+  body {
+    font-size: 16px;
+  }
+}
